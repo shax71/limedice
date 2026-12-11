@@ -6,7 +6,7 @@ kb-modules:
   end-session/session-report: "2026-11-01T11:33:36.472Z"
   end-session/code-quality: "2026-07-02T12:15:28.520Z"
   end-session/testing: "2026-05-30T18:17:14.715Z"
-  end-session/git-hygiene: "2026-11-05T13:31:48.405Z"
+  end-session/git-hygiene: "2026-12-07T17:13:21.535Z"
   end-session/ticket-update: "2026-10-25T09:51:35.242Z"
   end-session/capture-insights: "2026-05-30T18:17:14.719Z"
   end-session/system-models-drift: "2026-10-10T12:19:16.437Z"
@@ -246,7 +246,7 @@ The Session Report is the final output of `/end-session`. Once it has printed an
 - [ ] No accidental commits of temp files, `node_modules/`, or `dist/`
 - [ ] No stale worktrees. Run the sweep below from any checkout of the repo; it aborts unless the main checkout is on `main` or `master`. It removes a linked worktree and its branch only when all of these are true:
   - Merging it into the main checkout's branch changes no file (`git merge-tree`).
-  - `git status` and `git ls-files -v` succeed, show no assume-unchanged or skip-worktree file, and show no untracked, ignored or modified file except `node_modules`, `dist`, `target` or `.DS_Store`, and ignored `gen` or `test-results` folders (an untracked one is kept: it can hold hand-written work).
+  - `git status` and `git ls-files -v` succeed, show no assume-unchanged or skip-worktree file, and show no untracked, ignored or modified file except `node_modules`, `dist`, `target` or `.DS_Store`, and ignored `gen` or `test-results` folders (an untracked one is kept: it can hold hand-written work); an ignored entry inside one of these folders counts too. Also disposable: an ignored path that the main checkout's `.kb/worktree-disposable` names (one path per line, a trailing `/` covers a folder; an untracked match is kept), and an unstaged root `package.json` or `package-lock.json` that changes only the `-dev+<sha>` version stamp. `--ignored=matching` lists an ignored file itself, not its collapsed folder. The canonical rule is `worktreeLoss` in KnowledgeBench `src/lane-supervisor/git.ts`.
   - It is not the worktree you run from, and it is unlocked or its lock names a dead pid.
 
   Report each `KEPT` line with its reason. Do not force-remove a kept worktree. `check by hand` means every commit has a `git patch-id --verbatim` match on the branch, but the branch changed that content later (a review fix or a revert). Compare `git diff <branch>...<worktree HEAD>` with the current files before you remove it.
@@ -259,7 +259,17 @@ landed() { # $1 = worktree HEAD. 0: merging it into $base changes nothing. 2: no
   [ -z "$(git rev-list --no-merges "$base..$1" | while read -r c; do p=$(git diff-tree -p --no-renames --no-ext-diff "$c" | git patch-id --verbatim | cut -d' ' -f1); { [ -n "$p" ] && printf '%s\n' "$have" | grep -qxF "$p"; } || echo "$c"; done)" ] && return 2
   return 1
 }
-here=$(git rev-parse --show-toplevel) && cd "$(git worktree list --porcelain | sed -n '1s/^worktree //p')" && base=$(git symbolic-ref --short HEAD) &&
+leftover() { # $1 = worktree; stdin: its status lines. Prints each one that is not an ignored path $lst names (equal, or under a listed folder/) or a stamp-only root package.json / package-lock.json.
+  while IFS= read -r e; do
+    p=${e#???}
+    case "$e" in
+      '!! '*) P="$p" awk 'BEGIN{p=ENVIRON["P"];q=p;sub(/\/$/,"",q)} {l=$0;gsub(/^[ \t\r]+|[ \t\r]+$/,"",l)} l==""||l~/^#/{next} {b=l;sub(/\/$/,"",b)} b==q||(l~/\/$/&&index(p,l)==1){f=1} END{exit !f}' "$lst" 2>/dev/null && continue ;;
+      ' M package.json'|' M package-lock.json') git -C "$1" show "HEAD:$p" 2>/dev/null | node -e 'const fs=require("fs"),f=process.argv[1],h=JSON.parse(fs.readFileSync(0,"utf8")),w=JSON.parse(fs.readFileSync(f,"utf8"));if(!/^\d+\.\d+\.\d+-dev\+[0-9a-z]+$/.test(w.version))process.exit(1);for(const o of [h,w]){delete o.version;if(f.endsWith("package-lock.json"))delete o.packages?.[""]?.version}process.exit(require("util").isDeepStrictEqual(h,w)?0:1)' "$1/$p" 2>/dev/null && continue ;;
+    esac
+    printf '%s\n' "$e"
+  done
+}
+here=$(git rev-parse --show-toplevel) && cd "$(git worktree list --porcelain | sed -n '1s/^worktree //p')" && lst="$PWD/.kb/worktree-disposable" && base=$(git symbolic-ref --short HEAD) &&
 case "$base" in main|master) ;; *) echo "ABORT: main checkout is on '$base', not main/master"; false ;; esac && git worktree prune &&
 git worktree list --porcelain | awk 'BEGIN{RS="";FS="\n"} NR>1{w=h=b=l="";for(i=1;i<=NF;i++){if($i~/^worktree /)w=substr($i,10);else if($i~/^HEAD /)h=substr($i,6);else if($i~/^branch /)b=substr($i,19);else if($i~/^locked/)l=($i=="locked")?"no reason":substr($i,8)}printf "%s\037%s\037%s\037%s\n",w,h,b,l}' |
 while IFS=$'\037' read -r w h b l; do
@@ -271,9 +281,9 @@ while IFS=$'\037' read -r w h b l; do
     landed "$h"; rc=$?
     if [ "$rc" = 1 ]; then why="content not on $base"
     elif [ "$rc" = 2 ]; then why="patches on $base but content changed since; check by hand"
-    elif ! s=$(git -C "$w" status --porcelain --ignored --untracked-files=normal) || ! f=$(git -C "$w" ls-files -v); then why="git status failed"
+    elif ! s=$(git -C "$w" status --porcelain --ignored=matching --untracked-files=normal) || ! f=$(git -C "$w" ls-files -v); then why="git status failed"
     elif printf '%s\n' "$f" | grep -q '^[a-zS] '; then why="assume-unchanged or skip-worktree files"
-    elif [ -n "$(printf '%s\n' "$s" | grep -v -E '^((\?\?|!!) (.*/)?(node_modules|dist|target|\.DS_Store)/?|!! (.*/)?(gen|test-results)/)$' | grep .)" ]; then why="uncommitted or ignored files"; fi
+    elif [ -n "$(printf '%s\n' "$s" | grep -v -E '^((\?\?|!!) (.*/)?(node_modules|dist|target|\.DS_Store)/?|!! (.*/)?(node_modules|dist|target|gen|test-results)/.*)$' | leftover "$w" | grep .)" ]; then why="uncommitted or ignored files"; fi
   fi
   if [ -n "$why" ]; then echo "KEPT $w ($why)"; continue; fi
   if [ -n "$l" ]; then git worktree unlock "$w"; fi
