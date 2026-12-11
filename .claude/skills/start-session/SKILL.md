@@ -4,7 +4,7 @@ description: Limedice session initialization — load context and resume
 kb-modules:
   start-session/session-anchor: "2026-10-25T09:51:35.264Z"
   start-session/ensure-kb: "2026-07-16T08:38:17.857Z"
-  start-session/staleness-check: "2026-10-07T06:40:34.624Z"
+  start-session/staleness-check: "2026-12-11T10:26:37.147Z"
   start-session/handback-scan: "2026-10-07T06:39:15.967Z"
 ---
 
@@ -78,7 +78,7 @@ Check whether local skills' embedded KB modules have drifted from KB:
 kb skills check --global
 ```
 
-Act on the result; on drift, relay exactly what it prints. Do NOT auto-fix (the user decides when to refresh):
+Act on the result; on drift, relay exactly what it prints. Do not auto-fix (the user decides when to refresh):
 - `all in sync` → print nothing about skill sync in the Ready summary (no `Skills: all in sync` line or sentence).
 - On drift the command names the affected skills and the exact next step — `/skill-refresh` for stale/missing modules (a `global:<skill>` refreshes `~/.claude/skills/<skill>/SKILL.md`; a stale `CLAUDE.md` entry uses `kb skills refresh CLAUDE.md`), or `kb skills refresh --add-missing <skill>` for missing modules. Surface that guidance verbatim. It also flags `duplicate-marker`/`not-in-kb`, untracked copies of managed skills, and extra-modules / absent-variants for manual attention. Add `--json` for structured output.
 <!-- kb:start-session/staleness-check:end -->
