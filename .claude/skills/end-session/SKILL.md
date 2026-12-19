@@ -2,7 +2,7 @@
 name: end-session
 description: Limedice session cleanup — quality checks, ticket updates, knowledge capture
 kb-modules:
-  end-session/record-session: "2026-11-01T16:06:07.760Z"
+  end-session/record-session: "2026-12-19T10:18:51.290Z"
   end-session/session-report: "2026-11-01T11:33:36.472Z"
   end-session/code-quality: "2026-07-02T12:15:28.520Z"
   end-session/testing: "2026-05-30T18:17:14.715Z"
@@ -128,6 +128,8 @@ Give each one verdict against its milestone goal and the worth-it test (`review/
 - **Merge → #N** — another open ticket covers the same outcome.
 - **Won't-do** — it fails the worth-it test (any of the four answers), or its premise is false.
 
+A fifth verdict, **Leave alone**, comes only from Scott's override; never propose it. The ticket stays exactly as it is: no milestone move, no status change, no tag change, no juice journal line.
+
 With no open ticket, there is no juice review and no `Juice` question.
 
 ### Next-session focus
@@ -140,10 +142,10 @@ Ask Scott the wrap-up questions with the **`AskUserQuestion` multi-choice widget
 
 Send **one `AskUserQuestion` call** with stable headers, so that a retry asks the same slot again:
 1. **Push to GitHub afterwards?** — options `yes` / `no` (header `Push`).
-2. **Only when the juice review has a ticket:** **Apply the juice verdicts?** (header `Juice`). Put a narrow table in the preview of the first option, with three columns: `#`, `Verdict` and `Title`. Align the columns with spaces, not pipes. Cut each title with `…` so that no row is longer than 60 characters, the widest verdict (`Merge → #N`) included; a longer row wraps in the preview box. Project, priority, milestone and why stay out of the preview; the journal line records the why. Every ticket appears there: past 30 rows, keep a row for each Merge and Won't-do ticket and list the Keep and Backlog tickets as ids per verdict. When any verdict is Merge or Won't-do, put this line above the table: `⚠ Cancel is permanent: KB cannot reopen a cancelled ticket.` Options: `Apply all` (recommended) / `Apply with changes` — Scott writes the overrides in the notes or as the "Other" reply, as `#<id> → <verdict>`, one per line.
+2. **Only when the juice review has a ticket:** **Apply the juice verdicts?** (header `Juice`). Put a narrow table in the preview of the first option, with three columns: `#`, `Verdict` and `Title`. Align the columns with spaces, not pipes. Cut each title with `…` so that no row is longer than 60 characters, the widest verdict (`Merge → #N`) included; a longer row wraps in the preview box. Project, priority, milestone and why stay out of the preview; the journal line records the why. Every ticket appears there: past 30 rows, keep a row for each Merge and Won't-do ticket and list the Keep and Backlog tickets as ids per verdict. When any verdict is Merge or Won't-do, put this line above the table: `⚠ Cancel is permanent: KB cannot reopen a cancelled ticket.` Options: `Apply all` (recommended) / `Apply with changes` — Scott writes the overrides in the notes or as the "Other" reply, as `#<id> → <verdict>`, one per line (`Leave alone` is a valid verdict here).
 3. **Only when the focus step proposed a ticket:** **Next session starts with?** (header `Focus`). Options: `#<id> → urgent + <milestone>` (recommended; the preview names the ticket, its why and the current head of Next Up), at most one alternative ticket, and `No change`.
 
-If an answer is missing or outside the listed options (widget dismissed, or an "Other" free-text reply), ask **only that sub-question** again. Exception: for `Juice`, notes or an "Other" reply whose lines all read `#<id> → <verdict>` (a listed ticket and one of the four verdicts) are the overrides; `Apply with changes` with no valid override line is asked again with `AskUserQuestion`. Never fall back to a typed prompt. If `AskUserQuestion` is not available in the running agent, show the same options as a numbered inline prompt and wait for the selection.
+If an answer is missing or outside the listed options (widget dismissed, or an "Other" free-text reply), ask **only that sub-question** again. Exception: for `Juice`, notes or an "Other" reply whose lines all read `#<id> → <verdict>` (a listed ticket and one of the five verdicts, Leave alone included) are the overrides; `Apply with changes` with no valid override line is asked again with `AskUserQuestion`. Never fall back to a typed prompt. If `AskUserQuestion` is not available in the running agent, show the same options as a numbered inline prompt and wait for the selection.
 
 Do not ask whether the session was successful: Scott answers `success` almost every time, so the question costs a click and adds no signal. Set the result yourself from what the earlier steps observed:
 - `success` — the default.
@@ -155,8 +157,8 @@ The result sets both the payload `result` and the Session Report `Result` line. 
 
 Act on the answers:
 - `Push` goes forward to the export/push step (or to the Session Report step when this skill has no push step). Do not ask again there.
-- `Juice` — apply each confirmed verdict (the proposal with Scott's overrides), then journal it on the ticket: `kb ticket comment <id> "juice review <YYYY-MM-DD>: <verdict> — <why>" --actor claude`. Keep → the journal line only. Backlog → move it to its project's Backlog milestone and add the tag `nice-to-have` (`--tags` replaces the whole set: read the current tags and pass them all): `kb ticket update <id> --milestone <backlog-id> --tags <complete-set> --actor claude`; with no Backlog milestone, create one with `kb milestone new --project <project> --name "Backlog" --version 9999.0 --description "Unscheduled tickets"`. Merge → comment on the kept ticket what the merged one adds, then `kb ticket update <id> --status cancelled --actor claude`. Won't-do → `kb ticket update <id> --status cancelled --actor claude` and a won't-do register entry.
-- `Focus` — after the juice verdicts, and only when the chosen ticket's final verdict is Keep (or it was not in the review): `kb ticket update <id> --priority urgent --milestone "<in-flight milestone>" --actor claude` (the name on the resume pack's `In flight:` line, or its id). Then run `kb ticket next --limit 1`; when another ticket still heads it, name that ticket and why in the Session Report `next` line. A ticket that the juice review moved out or cancelled gets no Focus write: report it instead. `No change` → nothing.
+- `Juice` — apply each confirmed verdict (the proposal with Scott's overrides), then journal every verdict except Leave alone on its ticket with `kb ticket comment <id> "juice review <YYYY-MM-DD>: <verdict> — <why>" --actor claude`. Leave alone → nothing: no update, no journal line, and no write from another ticket's verdict. Keep → the journal line only. Backlog → move it to its project's Backlog milestone and add the tag `nice-to-have` (`--tags` replaces the whole set: read the current tags and pass them all): `kb ticket update <id> --milestone <backlog-id> --tags <complete-set> --actor claude`; with no Backlog milestone, create one with `kb milestone new --project <project> --name "Backlog" --version 9999.0 --description "Unscheduled tickets"`. Merge → comment on the kept ticket what the merged one adds (when the kept ticket is Leave alone, put that in the merged ticket's juice journal line instead), then `kb ticket update <id> --status cancelled --actor claude`. Won't-do → `kb ticket update <id> --status cancelled --actor claude` and a won't-do register entry.
+- `Focus` — after the juice verdicts, and only when the chosen ticket's final verdict is Keep (or it was not in the review): `kb ticket update <id> --priority urgent --milestone "<in-flight milestone>" --actor claude` (the name on the resume pack's `In flight:` line, or its id). Then run `kb ticket next --limit 1`; when another ticket still heads it, name that ticket and why in the Session Report `next` line. A ticket that the juice review moved out, cancelled or marked Leave alone gets no Focus write: report it instead. `No change` → nothing.
 
 ### Draft
 
