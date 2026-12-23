@@ -2,8 +2,8 @@
 name: end-session
 description: Limedice session cleanup — quality checks, ticket updates, knowledge capture
 kb-modules:
-  end-session/record-session: "2026-12-19T10:18:51.290Z"
-  end-session/session-report: "2026-11-01T11:33:36.472Z"
+  end-session/record-session: "2026-12-23T11:31:36.072Z"
+  end-session/session-report: "2026-12-23T11:31:36.184Z"
   end-session/code-quality: "2026-07-02T12:15:28.520Z"
   end-session/testing: "2026-05-30T18:17:14.715Z"
   end-session/git-hygiene: "2026-12-07T17:13:21.535Z"
@@ -134,7 +134,9 @@ With no open ticket, there is no juice review and no `Juice` question.
 
 ### Next-session focus
 
-Propose what the next session starts with. "Do this next" is a ticket field, not a pin: the ticket gets priority `urgent` and moves into the in-flight milestone (the resume pack's `In flight:` line), so Next Up ranks it first (an older urgent ticket in that milestone still comes before it). When the head of `kb ticket next --limit 1` is already the right ticket, propose nothing and leave out the `Focus` question.
+Read the project's CLI queue first (`kb cli-queue`, ADR #490). While it lists a ticket, it is the agreed order: propose nothing, leave out the `Focus` question, and change no ticket's priority or milestone to steer what comes next. Only Scott's request changes the queue. An older `kb` without the command has no queue.
+
+With an empty queue, propose what the next session starts with. "Do this next" is a ticket field, not a pin: the ticket gets priority `urgent` and moves into the in-flight milestone (the resume pack's `In flight:` line), so Next Up ranks it first (an older urgent ticket in that milestone still comes before it). When the head of `kb ticket next --limit 1` is already the right ticket, propose nothing and leave out the `Focus` question.
 
 ### Wrap-up question
 
@@ -143,7 +145,7 @@ Ask Scott the wrap-up questions with the **`AskUserQuestion` multi-choice widget
 Send **one `AskUserQuestion` call** with stable headers, so that a retry asks the same slot again:
 1. **Push to GitHub afterwards?** — options `yes` / `no` (header `Push`).
 2. **Only when the juice review has a ticket:** **Apply the juice verdicts?** (header `Juice`). Put a narrow table in the preview of the first option, with three columns: `#`, `Verdict` and `Title`. Align the columns with spaces, not pipes. Cut each title with `…` so that no row is longer than 60 characters, the widest verdict (`Merge → #N`) included; a longer row wraps in the preview box. Project, priority, milestone and why stay out of the preview; the journal line records the why. Every ticket appears there: past 30 rows, keep a row for each Merge and Won't-do ticket and list the Keep and Backlog tickets as ids per verdict. When any verdict is Merge or Won't-do, put this line above the table: `⚠ Cancel is permanent: KB cannot reopen a cancelled ticket.` Options: `Apply all` (recommended) / `Apply with changes` — Scott writes the overrides in the notes or as the "Other" reply, as `#<id> → <verdict>`, one per line (`Leave alone` is a valid verdict here).
-3. **Only when the focus step proposed a ticket:** **Next session starts with?** (header `Focus`). Options: `#<id> → urgent + <milestone>` (recommended; the preview names the ticket, its why and the current head of Next Up), at most one alternative ticket, and `No change`.
+3. **Only when the focus step proposed a ticket (never while the CLI queue lists one):** **Next session starts with?** (header `Focus`). Options: `#<id> → urgent + <milestone>` (recommended; the preview names the ticket, its why and the current head of Next Up), at most one alternative ticket, and `No change`.
 
 If an answer is missing or outside the listed options (widget dismissed, or an "Other" free-text reply), ask **only that sub-question** again. Exception: for `Juice`, notes or an "Other" reply whose lines all read `#<id> → <verdict>` (a listed ticket and one of the five verdicts, Leave alone included) are the overrides; `Apply with changes` with no valid override line is asked again with `AskUserQuestion`. Never fall back to a typed prompt. If `AskUserQuestion` is not available in the running agent, show the same options as a numbered inline prompt and wait for the selection.
 
@@ -215,7 +217,7 @@ Paste the command's output verbatim into a ` ```diff `-fenced code block (the la
 
 `report` keys (all optional): `result`, `qa`, `git`, `tickets`, `insights`, `models`, `docs` — each `{"status": "good|bad|warn|neutral", "text": "<line content>"}`, where good renders green `+`, bad red `-`, warn orange `!`, neutral plain. A line mixing states takes the worst element's status (`good` only when everything on the line is healthy). Plus `efficiency` (array — top 1–2 findings from the session-reflection step) and `next` (string). The CLI fills the `Session` line from the record. There is no `followUps` key: every follow-up has its home in a ticket, a ticket journal or the session record (wrap-up step).
 
-`git` and `next` are derived when omitted (commits since the anchor's `start_sha`, tree state and push state; the head of `kb ticket next`). Supply `git` yourself to include the push outcome, and `next` when a deliberate next-session focus was agreed — apply the `Focus` answer first (urgent + in-flight milestone), so that Next Up ranks it first after the context reset; the wrap-up step names any ticket that still heads it.
+`git` and `next` are derived when omitted (commits since the anchor's `start_sha`, tree state and push state; the head of the unscoped `kb ticket next`, which follows the CLI queue). Supply `git` yourself to include the push outcome, and `next` only when a deliberate next-session focus was agreed, which needs an empty CLI queue — apply the `Focus` answer first (urgent + in-flight milestone), so that Next Up ranks it first after the context reset; the wrap-up step names any ticket that still heads it.
 
 Line content conventions: Result `<✔ success | ◐ partial | ✘ failure | ? unknown> — <one-line outcome vs the session goal>`; QA `build <✓|✗|—> · lint <✓|✗ (N errors)|—> · tests <passed>/<total>`; Tickets one entry per ticket touched (status transition where one happened, otherwise `commented`/`created`). Hard cap ~30 lines — compress a long line to counts (e.g. `5 tickets advanced (#1611 #1266 …)`) and put the detail in a ticket comment or KB entry, referenced by id.
 
