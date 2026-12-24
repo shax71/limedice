@@ -6,7 +6,7 @@ kb-modules:
   end-session/session-report: "2026-12-23T11:31:36.184Z"
   end-session/code-quality: "2026-07-02T12:15:28.520Z"
   end-session/testing: "2026-05-30T18:17:14.715Z"
-  end-session/git-hygiene: "2026-12-07T17:13:21.535Z"
+  end-session/git-hygiene: "2026-12-24T08:44:30.463Z"
   end-session/ticket-update: "2026-10-25T09:51:35.242Z"
   end-session/capture-insights: "2026-05-30T18:17:14.719Z"
   end-session/system-models-drift: "2026-10-10T12:19:16.437Z"
@@ -256,19 +256,20 @@ The Session Report is the final output of `/end-session`. Once it has printed an
   Report each `KEPT` line with its reason. Do not force-remove a kept worktree. `check by hand` means every commit has a `git patch-id --verbatim` match on the branch, but the branch changed that content later (a review fix or a revert). Compare `git diff <branch>...<worktree HEAD>` with the current files before you remove it.
 
 ```bash
-landed() { # $1 = worktree HEAD. 0: merging it into $base changes nothing. 2: no merge commits and every commit has a verbatim patch-id match on $base, but the content differs now (reverted or edited since) — needs a human check. 1: otherwise.
-  t=$(git merge-tree --write-tree "$base" "$1" 2>/dev/null) && [ "$t" = "$(git rev-parse "$base^{tree}")" ] && return 0
-  [ -z "$(git rev-list --merges "$base..$1")" ] && mb=$(git merge-base "$base" "$1") || return 1
+# No positional parameters in this block: Claude Code replaces a dollar sign plus a digit in a skill with the words typed after the command. The functions read the loop variables $h and $w; awk writes $(0).
+landed() { # $h = worktree HEAD. 0: merging it into $base changes nothing. 2: no merge commits and every commit has a verbatim patch-id match on $base, but the content differs now (reverted or edited since) — needs a human check. 1: otherwise.
+  t=$(git merge-tree --write-tree "$base" "$h" 2>/dev/null) && [ "$t" = "$(git rev-parse "$base^{tree}")" ] && return 0
+  [ -z "$(git rev-list --merges "$base..$h")" ] && mb=$(git merge-base "$base" "$h") || return 1
   have=$(git log -p --no-merges --no-renames --no-ext-diff "$mb..$base" | git patch-id --verbatim | cut -d' ' -f1)
-  [ -z "$(git rev-list --no-merges "$base..$1" | while read -r c; do p=$(git diff-tree -p --no-renames --no-ext-diff "$c" | git patch-id --verbatim | cut -d' ' -f1); { [ -n "$p" ] && printf '%s\n' "$have" | grep -qxF "$p"; } || echo "$c"; done)" ] && return 2
+  [ -z "$(git rev-list --no-merges "$base..$h" | while read -r c; do p=$(git diff-tree -p --no-renames --no-ext-diff "$c" | git patch-id --verbatim | cut -d' ' -f1); { [ -n "$p" ] && printf '%s\n' "$have" | grep -qxF "$p"; } || echo "$c"; done)" ] && return 2
   return 1
 }
-leftover() { # $1 = worktree; stdin: its status lines. Prints each one that is not an ignored path $lst names (equal, or under a listed folder/) or a stamp-only root package.json / package-lock.json.
+leftover() { # $w = worktree; stdin: its status lines. Prints each one that is not an ignored path $lst names (equal, or under a listed folder/) or a stamp-only root package.json / package-lock.json.
   while IFS= read -r e; do
     p=${e#???}
     case "$e" in
-      '!! '*) P="$p" awk 'BEGIN{p=ENVIRON["P"];q=p;sub(/\/$/,"",q)} {l=$0;gsub(/^[ \t\r]+|[ \t\r]+$/,"",l)} l==""||l~/^#/{next} {b=l;sub(/\/$/,"",b)} b==q||(l~/\/$/&&index(p,l)==1){f=1} END{exit !f}' "$lst" 2>/dev/null && continue ;;
-      ' M package.json'|' M package-lock.json') git -C "$1" show "HEAD:$p" 2>/dev/null | node -e 'const fs=require("fs"),f=process.argv[1],h=JSON.parse(fs.readFileSync(0,"utf8")),w=JSON.parse(fs.readFileSync(f,"utf8"));if(!/^\d+\.\d+\.\d+-dev\+[0-9a-z]+$/.test(w.version))process.exit(1);for(const o of [h,w]){delete o.version;if(f.endsWith("package-lock.json"))delete o.packages?.[""]?.version}process.exit(require("util").isDeepStrictEqual(h,w)?0:1)' "$1/$p" 2>/dev/null && continue ;;
+      '!! '*) P="$p" awk 'BEGIN{p=ENVIRON["P"];q=p;sub(/\/$/,"",q)} {l=$(0);gsub(/^[ \t\r]+|[ \t\r]+$/,"",l)} l==""||l~/^#/{next} {b=l;sub(/\/$/,"",b)} b==q||(l~/\/$/&&index(p,l)==1){f=1} END{exit !f}' "$lst" 2>/dev/null && continue ;;
+      ' M package.json'|' M package-lock.json') git -C "$w" show "HEAD:$p" 2>/dev/null | node -e 'const fs=require("fs"),f=process.argv[1],h=JSON.parse(fs.readFileSync(0,"utf8")),w=JSON.parse(fs.readFileSync(f,"utf8"));if(!/^\d+\.\d+\.\d+-dev\+[0-9a-z]+$/.test(w.version))process.exit(1);for(const o of [h,w]){delete o.version;if(f.endsWith("package-lock.json"))delete o.packages?.[""]?.version}process.exit(require("util").isDeepStrictEqual(h,w)?0:1)' "$w/$p" 2>/dev/null && continue ;;
     esac
     printf '%s\n' "$e"
   done
@@ -282,12 +283,12 @@ while IFS=$'\037' read -r w h b l; do
   elif [ "$b" = main ] || [ "$b" = master ]; then why="protected branch $b"
   elif [ -n "$l" ] && { [ -z "$pid" ] || kill -0 "$pid" 2>/dev/null; }; then why="locked: $l"
   else
-    landed "$h"; rc=$?
+    landed; rc=$?
     if [ "$rc" = 1 ]; then why="content not on $base"
     elif [ "$rc" = 2 ]; then why="patches on $base but content changed since; check by hand"
     elif ! s=$(git -C "$w" status --porcelain --ignored=matching --untracked-files=normal) || ! f=$(git -C "$w" ls-files -v); then why="git status failed"
     elif printf '%s\n' "$f" | grep -q '^[a-zS] '; then why="assume-unchanged or skip-worktree files"
-    elif [ -n "$(printf '%s\n' "$s" | grep -v -E '^((\?\?|!!) (.*/)?(node_modules|dist|target|\.DS_Store)/?|!! (.*/)?(node_modules|dist|target|gen|test-results)/.*)$' | leftover "$w" | grep .)" ]; then why="uncommitted or ignored files"; fi
+    elif [ -n "$(printf '%s\n' "$s" | grep -v -E '^((\?\?|!!) (.*/)?(node_modules|dist|target|\.DS_Store)/?|!! (.*/)?(node_modules|dist|target|gen|test-results)/.*)$' | leftover | grep .)" ]; then why="uncommitted or ignored files"; fi
   fi
   if [ -n "$why" ]; then echo "KEPT $w ($why)"; continue; fi
   if [ -n "$l" ]; then git worktree unlock "$w"; fi
