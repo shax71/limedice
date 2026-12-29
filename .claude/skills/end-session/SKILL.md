@@ -2,7 +2,7 @@
 name: end-session
 description: Limedice session cleanup — quality checks, ticket updates, knowledge capture
 kb-modules:
-  end-session/record-session: "2026-12-23T11:31:36.072Z"
+  end-session/record-session: "2026-12-29T20:02:29.474Z"
   end-session/session-report: "2026-12-23T11:31:36.184Z"
   end-session/code-quality: "2026-07-02T12:15:28.520Z"
   end-session/testing: "2026-05-30T18:17:14.715Z"
@@ -145,7 +145,7 @@ Ask Scott the wrap-up questions with the **`AskUserQuestion` multi-choice widget
 Send **one `AskUserQuestion` call** with stable headers, so that a retry asks the same slot again:
 1. **Push to GitHub afterwards?** — options `yes` / `no` (header `Push`).
 2. **Only when the juice review has a ticket:** **Apply the juice verdicts?** (header `Juice`). Put a narrow table in the preview of the first option, with three columns: `#`, `Verdict` and `Title`. Align the columns with spaces, not pipes. Cut each title with `…` so that no row is longer than 60 characters, the widest verdict (`Merge → #N`) included; a longer row wraps in the preview box. Project, priority, milestone and why stay out of the preview; the journal line records the why. Every ticket appears there: past 30 rows, keep a row for each Merge and Won't-do ticket and list the Keep and Backlog tickets as ids per verdict. When any verdict is Merge or Won't-do, put this line above the table: `⚠ Cancel is permanent: KB cannot reopen a cancelled ticket.` Options: `Apply all` (recommended) / `Apply with changes` — Scott writes the overrides in the notes or as the "Other" reply, as `#<id> → <verdict>`, one per line (`Leave alone` is a valid verdict here).
-3. **Only when the focus step proposed a ticket (never while the CLI queue lists one):** **Next session starts with?** (header `Focus`). Options: `#<id> → urgent + <milestone>` (recommended; the preview names the ticket, its why and the current head of Next Up), at most one alternative ticket, and `No change`.
+3. **Only when the focus step proposed a ticket (never while the CLI queue lists one):** **Next session starts with?** (header `Focus`). Options: `#<id> → urgent + <milestone>` (recommended), at most one alternative ticket, and `No change`. Each ticket option's description gives the ticket's title and its why; the description of `No change` names the current head of Next Up. Use no `preview` field: Claude Code refuses a dialog that has one.
 
 If an answer is missing or outside the listed options (widget dismissed, or an "Other" free-text reply), ask **only that sub-question** again. Exception: for `Juice`, notes or an "Other" reply whose lines all read `#<id> → <verdict>` (a listed ticket and one of the five verdicts, Leave alone included) are the overrides; `Apply with changes` with no valid override line is asked again with `AskUserQuestion`. Never fall back to a typed prompt. If `AskUserQuestion` is not available in the running agent, show the same options as a numbered inline prompt and wait for the selection.
 
