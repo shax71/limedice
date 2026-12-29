@@ -2,8 +2,8 @@
 name: end-session
 description: Limedice session cleanup — quality checks, ticket updates, knowledge capture
 kb-modules:
-  end-session/record-session: "2026-12-29T20:02:29.474Z"
-  end-session/session-report: "2026-12-23T11:31:36.184Z"
+  end-session/record-session: "2026-12-29T20:07:24.837Z"
+  end-session/session-report: "2026-12-29T20:07:13.082Z"
   end-session/code-quality: "2026-07-02T12:15:28.520Z"
   end-session/testing: "2026-05-30T18:17:14.715Z"
   end-session/git-hygiene: "2026-12-24T08:44:30.463Z"
@@ -104,7 +104,7 @@ Only publish rows Scott approves.
 
 
 <!-- kb:end-session/record-session:begin -->
-This step has four parts: follow-up homes, the juice review, the wrap-up question, and the draft record. The final record (`kb session end --file`) runs later, in the Session Report step, after the export, commit and push step. Do not run it here.
+This step has four parts: follow-up homes, the next-session focus, the wrap-up question, and the draft record. The final record (`kb session end --file`) runs later, in the Session Report step, after the export, commit and push step. Do not run it here.
 
 Every action in a project is a ticket (ADR #363). There is no handover list: nothing is carried to the next session except tickets, ticket journals and the session record.
 
@@ -118,19 +118,7 @@ Tickets are created when the action is found, not batched here. Check that every
 - State (commits not pushed, uncommitted files, kept worktrees, human checks pending, idle in-progress tickets, batch plans) → nothing. The start view computes it.
 - Session context (what was done, what was decided) → the payload `summary` and `decisions`.
 
-### Juice review
-
-List the tickets this session created, in every project: `kb ticket list --created-session <session_id> --all --format compact` (`session_id` from the session anchor). A ticket created through MCP records no session: add any such ticket by id. Skip the closed and cancelled rows. For each open ticket, read it (`kb ticket show <id>`) and note id, project, title, priority, milestone and why (one line from "Why it is valuable").
-
-Give each one verdict against its milestone goal and the worth-it test (`review/finding-triage`, module #86):
-- **Keep** — it delivers its milestone's goal, is a show-stopper, or passes all four worth-it answers.
-- **Backlog** — not needed for the goal, but it passes the worth-it test.
-- **Merge → #N** — another open ticket covers the same outcome.
-- **Won't-do** — it fails the worth-it test (any of the four answers), or its premise is false.
-
-A fifth verdict, **Leave alone**, comes only from Scott's override; never propose it. The ticket stays exactly as it is: no milestone move, no status change, no tag change, no juice journal line.
-
-With no open ticket, there is no juice review and no `Juice` question.
+The tickets that this session created get no verdict here. The Session Report step lists the open ones, so that Scott sees each new ticket before the session ends.
 
 ### Next-session focus
 
@@ -144,10 +132,9 @@ Ask Scott the wrap-up questions with the **`AskUserQuestion` multi-choice widget
 
 Send **one `AskUserQuestion` call** with stable headers, so that a retry asks the same slot again:
 1. **Push to GitHub afterwards?** — options `yes` / `no` (header `Push`).
-2. **Only when the juice review has a ticket:** **Apply the juice verdicts?** (header `Juice`). Put a narrow table in the preview of the first option, with three columns: `#`, `Verdict` and `Title`. Align the columns with spaces, not pipes. Cut each title with `…` so that no row is longer than 60 characters, the widest verdict (`Merge → #N`) included; a longer row wraps in the preview box. Project, priority, milestone and why stay out of the preview; the journal line records the why. Every ticket appears there: past 30 rows, keep a row for each Merge and Won't-do ticket and list the Keep and Backlog tickets as ids per verdict. When any verdict is Merge or Won't-do, put this line above the table: `⚠ Cancel is permanent: KB cannot reopen a cancelled ticket.` Options: `Apply all` (recommended) / `Apply with changes` — Scott writes the overrides in the notes or as the "Other" reply, as `#<id> → <verdict>`, one per line (`Leave alone` is a valid verdict here).
-3. **Only when the focus step proposed a ticket (never while the CLI queue lists one):** **Next session starts with?** (header `Focus`). Options: `#<id> → urgent + <milestone>` (recommended), at most one alternative ticket, and `No change`. Each ticket option's description gives the ticket's title and its why; the description of `No change` names the current head of Next Up. Use no `preview` field: Claude Code refuses a dialog that has one.
+2. **Only when the focus step proposed a ticket (never while the CLI queue lists one):** **Next session starts with?** (header `Focus`). Options: `#<id> → urgent + <milestone>` (recommended), at most one alternative ticket, and `No change`. Each ticket option's description gives the ticket's title and its why; the description of `No change` names the current head of Next Up. Use no `preview` field: Claude Code refuses a dialog that has one.
 
-If an answer is missing or outside the listed options (widget dismissed, or an "Other" free-text reply), ask **only that sub-question** again. Exception: for `Juice`, notes or an "Other" reply whose lines all read `#<id> → <verdict>` (a listed ticket and one of the five verdicts, Leave alone included) are the overrides; `Apply with changes` with no valid override line is asked again with `AskUserQuestion`. Never fall back to a typed prompt. If `AskUserQuestion` is not available in the running agent, show the same options as a numbered inline prompt and wait for the selection.
+If an answer is missing or outside the listed options (widget dismissed, or an "Other" free-text reply), ask **only that sub-question** again. Never fall back to a typed prompt. If `AskUserQuestion` is not available in the running agent, show the same options as a numbered inline prompt and wait for the selection.
 
 Do not ask whether the session was successful: Scott answers `success` almost every time, so the question costs a click and adds no signal. Set the result yourself from what the earlier steps observed:
 - `success` — the default.
@@ -159,8 +146,7 @@ The result sets both the payload `result` and the Session Report `Result` line. 
 
 Act on the answers:
 - `Push` goes forward to the export/push step (or to the Session Report step when this skill has no push step). Do not ask again there.
-- `Juice` — apply each confirmed verdict (the proposal with Scott's overrides), then journal every verdict except Leave alone on its ticket with `kb ticket comment <id> "juice review <YYYY-MM-DD>: <verdict> — <why>" --actor claude`. Leave alone → nothing: no update, no journal line, and no write from another ticket's verdict. Keep → the journal line only. Backlog → move it to its project's Backlog milestone and add the tag `nice-to-have` (`--tags` replaces the whole set: read the current tags and pass them all): `kb ticket update <id> --milestone <backlog-id> --tags <complete-set> --actor claude`; with no Backlog milestone, create one with `kb milestone new --project <project> --name "Backlog" --version 9999.0 --description "Unscheduled tickets"`. Merge → comment on the kept ticket what the merged one adds (when the kept ticket is Leave alone, put that in the merged ticket's juice journal line instead), then `kb ticket update <id> --status cancelled --actor claude`. Won't-do → `kb ticket update <id> --status cancelled --actor claude` and a won't-do register entry.
-- `Focus` — after the juice verdicts, and only when the chosen ticket's final verdict is Keep (or it was not in the review): `kb ticket update <id> --priority urgent --milestone "<in-flight milestone>" --actor claude` (the name on the resume pack's `In flight:` line, or its id). Then run `kb ticket next --limit 1`; when another ticket still heads it, name that ticket and why in the Session Report `next` line. A ticket that the juice review moved out, cancelled or marked Leave alone gets no Focus write: report it instead. `No change` → nothing.
+- `Focus` — `kb ticket update <id> --priority urgent --milestone "<in-flight milestone>" --actor claude` (the name on the resume pack's `In flight:` line, or its id). Then run `kb ticket next --limit 1`; when another ticket still heads it, name that ticket and why in the Session Report `next` line. `No change` → nothing.
 
 ### Draft
 
@@ -211,7 +197,7 @@ JSON
 
 Paste the command's output verbatim into a ` ```diff `-fenced code block (the language tag is what colours it in the terminal). Act on its record line as the wrap-up step says (a refusal, a pending file).
 
-**Terse-steps rule (applies to the whole skill):** while working the steps before this one, print one line per step — outcome only, plus anything that failed. The wrap-up question is exempt: ask only the question, wait, then print the step's one outcome line. All other detail defers to this report — it is the only thing Scott should need to read.
+**Terse-steps rule (applies to the whole skill):** while working the steps before this one, print one line per step — outcome only, plus anything that failed. The wrap-up question is exempt: ask only the question, wait, then print the step's one outcome line. All other detail defers to this report — with its new-ticket list, it is the only thing Scott should need to read.
 
 **Facts only:** fill the payload's `report` object only from what the earlier steps actually observed. Omit a line's key when its step did not run or found nothing — the CLI renders it as a red `—` line; never infer success. The one judged line is `Result`: the result that the wrap-up step sets fills both `report.result` and the payload `result` — they must agree.
 
@@ -221,13 +207,26 @@ Paste the command's output verbatim into a ` ```diff `-fenced code block (the la
 
 Line content conventions: Result `<✔ success | ◐ partial | ✘ failure | ? unknown> — <one-line outcome vs the session goal>`; QA `build <✓|✗|—> · lint <✓|✗ (N errors)|—> · tests <passed>/<total>`; Tickets one entry per ticket touched (status transition where one happened, otherwise `commented`/`created`). Hard cap ~30 lines — compress a long line to counts (e.g. `5 tickets advanced (#1611 #1266 …)`) and put the detail in a ticket comment or KB entry, referenced by id.
 
+**New tickets:** directly under the report block, list the open tickets that this session created, in every project. The list only informs: ask nothing about it, and change no ticket because of it.
+
+```bash
+kb ticket list --created-session <session_id> --all --open --fields id,project,priority,milestone_id,title --format compact
+```
+
+`session_id` comes from the session anchor, and `--open` leaves out closed and cancelled tickets. A ticket created through MCP records no session: add any such open ticket by id. Read each milestone name with `kb milestone list --project <project> | grep -F '(#<milestone_id>)'`; a ticket with no milestone has an empty column there and shows `no milestone`. Print one line per ticket, outside the 30-line cap:
+
+> **New tickets**
+> - #<id> <title> — <project> · <priority> · <milestone name>
+
+With no such ticket, print neither the heading nor a "none" line. If the command fails, print `New tickets: list failed — <error>` instead.
+
 ## After the report — prompt to clear context
 
-The Session Report is the final output of `/end-session`. Once it has printed and the session has actually closed, emit one closing line prompting the user to reset context before the next session:
+The Session Report, with its new-ticket list, is the final output of `/end-session`. Once it has printed and the session has actually closed, emit one closing line prompting the user to reset context before the next session:
 
 > ✅ Session closed. Run `/clear` now to start the next session with a clean context.
 
-`/clear` is a user-typed CLI command — Claude cannot run it itself, so this is a reminder for the user to type, not an action to perform. Print it exactly once, immediately after the report block, then stop. Skip it only if `/end-session` did not run to completion (e.g. the user aborted partway).
+`/clear` is a user-typed CLI command — Claude cannot run it itself, so this is a reminder for the user to type, not an action to perform. Print it exactly once, immediately after that output, then stop. Skip it only if `/end-session` did not run to completion (e.g. the user aborted partway).
 <!-- kb:end-session/session-report:end -->
 
 <!-- kb:end-session/code-quality:begin -->

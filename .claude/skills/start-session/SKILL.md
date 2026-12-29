@@ -2,7 +2,7 @@
 name: start-session
 description: Limedice session initialization — load context and resume
 kb-modules:
-  start-session/session-anchor: "2026-10-25T09:51:35.264Z"
+  start-session/session-anchor: "2026-12-29T20:07:13.176Z"
   start-session/ensure-kb: "2026-07-16T08:38:17.857Z"
   start-session/staleness-check: "2026-12-11T10:26:37.147Z"
   start-session/handback-scan: "2026-10-07T06:39:15.967Z"
@@ -51,7 +51,7 @@ Store the printed `session_id`. For the remainder of this session, include the h
 - **Pending replay lines** — first, `kb session start` replays this machine's pending session files for the project: `replayed pending session <id> → #<n> (<result>)`, `recorded interrupted session <id> → #<n> (unknown) — no draft`, or a `not replayed` / `not recorded` line that names the kept file. Mention each in one line; a kept file waits for the next start (`kb status` lists it). A replay changes the last session that the resume pack shows, so if `kb resume-pack` already ran this session, run it again.
 - Handover reminder lines on stderr come from the retired reminder store (ADR #363): do not report them. Every action is a ticket, and the resume pack computes the start view.
 
-The anchor file (`~/.knowledgebench/session-current-<project>.json`) is read by `/end-session`: `start_sha` scopes the system-model drift check to exactly this session's commits, and `session_id` drives the co-occurrence update and the juice review (`kb ticket list --created-session <session_id>`). `/end-session` stamps `ended_at` when it closes the session and releases the lease. Do not delete the file mid-session.
+The anchor file (`~/.knowledgebench/session-current-<project>.json`) is read by `/end-session`: `start_sha` scopes the system-model drift check to exactly this session's commits, and `session_id` drives the co-occurrence update and the Session Report's list of new tickets (`kb ticket list --created-session <session_id>`). `/end-session` stamps `ended_at` when it closes the session and releases the lease. Do not delete the file mid-session.
 <!-- kb:start-session/session-anchor:end -->
 
 ## 3. Ready
